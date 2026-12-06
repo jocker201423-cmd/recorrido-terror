@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Noche de Estreno</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Creepster&family=Special+Elite&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: cine de terror de medianoche, inquietante pero legible
+   IDEA: una feria de estrenos malditos: cada zona es la cartelera de una película
+   PICTURE: la escena 3D a pantalla completa, con niebla, luna y 8 zonas
+   COLOUR and TYPE: negro tinta, hueso y rojo sangre; Creepster para títulos, Special Elite para avisos
+   LAYOUT: escena completa, HUD arriba, mando abajo, paneles laterales al pedirlos */
+:root{color-scheme:dark;--bg:#0b0a0d;--ink:#ece4d2;--dim:#a79f90;--red:#c1121f;--panel:rgba(14,11,14,.92);--line:rgba(236,228,210,.16)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+button,input,label.file{font:inherit;color:inherit}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:rgba(20,16,20,.85);padding:0 14px;cursor:pointer}
+button:focus-visible,input:focus-visible,label.file:focus-within{outline:2px solid var(--red);outline-offset:2px}
+.ui{position:fixed;z-index:10}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/aframe@1.6.0/dist/aframe-v1.6.0.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>AFRAME.registerComponent('tour',{tick(t,dt){if(window.tourStep){try{window.tourStep(t,dt)}catch(e){window.tourErr&&window.tourErr(e)}}}});</script>
+</head>
+<body>
+
+<style>
+#start{inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 30%,#2a0d10 0%,#0b0a0d 65%);padding:24px;z-index:30}
+#start .card{max-width:620px;text-align:center}
+#start h1{font:400 clamp(48px,11vw,92px)/1 Creepster,serif;color:var(--red);margin:0 0 6px;letter-spacing:.02em;text-shadow:0 4px 24px rgba(193,18,31,.45)}
+#start .sub{font-family:'Special Elite',monospace;color:var(--dim);margin:0 0 22px}
+#start ul{text-align:left;margin:0 auto 24px;padding:0;list-style:none;display:grid;gap:8px;max-width:520px}
+#start li{padding:10px 14px;border-left:3px solid var(--red);background:rgba(255,255,255,.04);border-radius:0 8px 8px 0}
+#go{background:var(--red);border-color:var(--red);font:400 26px Creepster,serif;padding:6px 28px;letter-spacing:.04em}
+#start small{display:block;margin-top:14px;color:var(--dim);font-size:13px}
+#start .walk{margin-top:16px;padding-top:16px;border-top:1px solid var(--line);display:grid;gap:10px;justify-items:center}
+#walk{border-color:var(--red);color:var(--ink);font-weight:600}
+#start .opts{display:flex;flex-wrap:wrap;gap:10px 18px;justify-content:center;align-items:center;font-size:15px;color:var(--dim)}
+#start select{font:inherit;font-size:16px;min-height:44px;margin-left:6px;border-radius:10px;border:1px solid var(--line);background:#140f12;color:var(--ink);padding:0 8px}
+#start .chk{display:inline-flex;gap:8px;align-items:center;min-height:44px}
+#start .chk input{width:20px;height:20px;accent-color:var(--red)}
+</style>
+<div id="start" class="ui">
+  <div class="card">
+    <h1>Noche de Estreno</h1>
+    <p class="sub">Recorrido de terror en 3D · Laboratorio N.° 14 · Realidad aumentada con modelos 3D</p>
+    <ul>
+      <li>Camina con <b>W A S D</b> o las flechas. En el celular, usa los botones de abajo.</li>
+      <li>Arrastra la pantalla para mirar alrededor.</li>
+      <li>Cada zona es una película: <b>afuera</b> ves su póster, <b>al entrar</b> empieza su video.</li>
+      <li>Acércate a un panel y viene hacia ti; aléjate y regresa a su lugar.</li>
+    </ul>
+    <button id="go">Entrar si te atreves</button>
+    <div class="walk">
+      <button id="walk">Caminar con el celular</button>
+      <div class="opts">
+        <label>Espacio para caminar
+          <select id="esc"><option value="0.125">Aula (1:8)</option><option value="0.25" selected>Patio (1:4)</option><option value="0.5">Cancha (1:2)</option><option value="1">Tamaño real</option></select>
+        </label>
+        <label class="chk"><input type="checkbox" id="real" checked> Ver el mundo real de fondo (AR)</label>
+      </div>
+    </div>
+    <small>Las 8 películas son ficticias, creadas para este laboratorio. Puedes cambiar sus imágenes, videos y modelos .glb en «Zonas».</small>
+  </div>
+</div>
+
+<div id="ov">
+<style>
+#hud{top:12px;left:12px;right:12px;display:flex;gap:8px;align-items:flex-start;pointer-events:none}
+#where{pointer-events:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 14px;font-family:'Special Elite',monospace;max-width:52vw}
+#where b{display:block;font:400 22px/1.1 Creepster,serif;color:var(--red);letter-spacing:.03em}
+#tools{display:flex;gap:8px;margin-left:auto;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end}
+#map{pointer-events:auto;width:132px;height:132px;border-radius:50%;border:1px solid var(--line);background:rgba(10,8,10,.8);flex:none}
+#toast{top:84px;left:50%;transform:translate(-50%,-10px);opacity:0;transition:.35s;background:var(--panel);border:1px solid var(--red);border-radius:12px;padding:10px 18px;font-family:'Special Elite',monospace;text-align:center;pointer-events:none;max-width:90vw}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+@media(max-width:600px){#map{width:96px;height:96px}#where{max-width:none}#hud{flex-wrap:wrap}#tools{order:3;width:100%;justify-content:flex-start}}
+</style>
+<div id="hud" class="ui" hidden>
+  <div id="where">Estás en<b>la plaza central</b></div>
+  <div id="tools">
+    <button id="bZonas">Zonas</button>
+    <button id="bQR">QR</button>
+    <button id="bSnd" aria-pressed="true">Sonido: sí</button>
+  </div>
+  <canvas id="map" width="264" height="264" aria-label="Minimapa"></canvas>
+</div>
+<div id="toast" class="ui" role="status"></div>
+
+<style>
+#pad{left:16px;bottom:16px;display:grid;grid-template-columns:repeat(3,56px);grid-template-rows:repeat(2,56px);gap:6px}
+#pad button{width:56px;height:56px;padding:0;font-size:22px;touch-action:none;user-select:none;-webkit-user-select:none}
+#pad .u{grid-column:2}#pad .l{grid-column:1;grid-row:2}#pad .d{grid-column:2;grid-row:2}#pad .r{grid-column:3;grid-row:2}
+</style>
+<div id="pad" class="ui" hidden>
+  <button class="u" data-k="f" aria-label="Avanzar">▲</button>
+  <button class="l" data-k="l" aria-label="Izquierda">◀</button>
+  <button class="d" data-k="b" aria-label="Retroceder">▼</button>
+  <button class="r" data-k="r" aria-label="Derecha">▶</button>
+</div>
+
+<style>
+.side{top:0;right:0;bottom:0;width:min(420px,100vw);background:var(--panel);border-left:1px solid var(--line);padding:18px;overflow-y:auto;transform:translateX(105%);transition:transform .3s;z-index:20}
+.side.on{transform:none}
+.side h2{font:400 34px/1 Creepster,serif;color:var(--red);margin:0 0 4px;letter-spacing:.03em}
+.side .x{position:absolute;top:12px;right:12px}
+.side p{color:var(--dim);margin:0 0 14px;font-size:15px}
+.zone{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.zone h3{margin:0;font-size:17px}
+.zone .film{font-family:'Special Elite',monospace;color:var(--dim);font-size:14px;margin:2px 0 10px}
+.zone .row{display:flex;flex-wrap:wrap;gap:6px}
+label.file{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border:1px dashed var(--line);border-radius:10px;cursor:pointer;font-size:14px}
+label.file input{position:absolute;width:1px;height:1px;opacity:0}
+label.file.ok{border-style:solid;border-color:var(--red)}
+#qrIn{width:100%;min-height:44px;font-size:16px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#0e0b0e;margin-bottom:8px}
+#qr{background:#fff;padding:14px;border-radius:12px;display:inline-block;margin-top:12px}
+#qr:empty{display:none}
+ol.steps{padding-left:20px;color:var(--dim);font-size:15px}
+</style>
+<aside id="zonas" class="ui side" aria-label="Zonas del recorrido">
+  <button class="x" data-close="zonas">Cerrar</button>
+  <h2>Zonas</h2>
+  <p>Ve a cualquier zona o cambia su contenido. Sube una imagen o un video para afuera y para adentro, o un modelo .glb exportado de Blender.</p>
+  <div id="zlist"></div>
+</aside>
+<aside id="qrp" class="ui side" aria-label="Código QR">
+  <button class="x" data-close="qrp">Cerrar</button>
+  <h2>Código QR</h2>
+  <p>Para que tus compañeros abran el recorrido desde el celular:</p>
+  <ol class="steps">
+    <li>En claude.ai, abre este artefacto y compártelo con «cualquiera con el enlace».</li>
+    <li>Copia ese enlace y pégalo aquí.</li>
+    <li>Genera el QR y proyéctalo o imprímelo.</li>
+  </ol>
+  <input id="qrIn" type="url" placeholder="https://claude.ai/…" aria-label="Enlace del recorrido">
+  <button id="qrGo">Generar QR</button>
+  <div><div id="qr"></div></div>
+</aside>
+<style>
+#blk{inset:0;display:grid;place-items:center;background:rgba(5,4,6,.88);padding:20px;z-index:25}
+#blk[hidden]{display:none}
+#blk .card{max-width:480px;background:var(--panel);border:1px solid var(--red);border-radius:14px;padding:20px}
+#blk h2{font:400 30px/1 Creepster,serif;color:var(--red);margin:0 0 10px}
+#blk p{margin:0 0 12px;color:var(--ink)}
+</style>
+<div id="blk" class="ui" hidden role="dialog" aria-labelledby="blkT">
+  <div class="card">
+    <h2 id="blkT">Sensores bloqueados</h2>
+    <p>Aquí no se pueden usar los sensores del celular. Dentro de claude.ai el visor los bloquea por seguridad.</p>
+    <p>Para caminar con el celular, abre el recorrido desde su página publicada (por ejemplo en GitHub Pages): en <b>Chrome de Android</b> se usa el seguimiento real (AR) y en <b>Safari de iPhone</b> giras con el celular y avanzas al dar pasos.</p>
+    <button id="blkOk">Seguir con los botones</button>
+  </div>
+</div>
+</div>
+
+<div id="media" hidden></div>
+
+<a-scene renderer="colorManagement:true;antialias:true" fog="type:exponential;color:#0d0b12;density:0.035" vr-mode-ui="enabled:false" device-orientation-permission-ui="enabled:false" webxr="referenceSpaceType:local-floor;optionalFeatures:dom-overlay;overlayElement:#ov" loading-screen="dotsColor:#c1121f;backgroundColor:#0b0a0d">
+  <a-sky color="#0d0b12" hide-on-enter-ar></a-sky>
+  <a-sphere position="-40 48 -80" radius="6" material="shader:flat;color:#efe6cc;fog:false" hide-on-enter-ar></a-sphere>
+  <a-entity light="type:ambient;color:#5a5570;intensity:0.45"></a-entity>
+  <a-entity light="type:directional;color:#8f9cff;intensity:0.6" position="-40 48 -80"></a-entity>
+  <a-plane rotation="-90 0 0" width="140" height="140" color="#18171a" hide-on-enter-ar></a-plane>
+  <a-circle rotation="-90 0 0" position="0 0.01 0" radius="6" color="#26222a" hide-on-enter-ar></a-circle>
+  <a-entity id="world"></a-entity>
+  <a-entity id="cam" camera position="0 1.6 0" look-controls="magicWindowTrackingEnabled:false;pointerLockEnabled:false"></a-entity>
+  <a-entity tour></a-entity>
+</a-scene>
+
+<script>
+{
+const N_R=24, R=6, $=s=>document.querySelector(s);
+const Z=[
+ {name:'Cementerio',film:'Tumbas Abiertas',tag:'Los muertos no descansan en paz',kind:'tumbas',col:'#5b6b7a',fx:'walk',msg:'NO PISES LAS TUMBAS'},
+ {name:'Casa embrujada',film:'La Casa del Fondo',tag:'Alguien sigue viviendo allí',kind:'casa',col:'#7a2a2a',fx:'eyes',msg:'ESTÁ EN EL ÁTICO'},
+ {name:'Bosque',film:'Lo que Acecha',tag:'Nunca salgas del sendero',kind:'bosque',col:'#2f5a3a',fx:'walk',msg:'TE ESTÁ SIGUIENDO'},
+ {name:'Hospital abandonado',film:'Pabellón 13',tag:'El turno de noche nunca terminó',kind:'hospital',col:'#3f7078',fx:'flash',msg:'PACIENTE SIN ALTA'},
+ {name:'Circo abandonado',film:'Función Final',tag:'La carpa se abre a medianoche',kind:'circo',col:'#9a3b1f',fx:'eyes',msg:'SONRÍE'},
+ {name:'Cabaña del lago',film:'Sin Retorno',tag:'Cinco amigos. Una cabaña. Ninguna salida',kind:'cabana',col:'#6b4a2a',fx:'walk',msg:'NO ABRAS LA PUERTA'},
+ {name:'Juguetería',film:'Juguetes Rotos',tag:'Ellos también quieren jugar',kind:'munecos',col:'#7a3a6a',fx:'eyes',msg:'¿JUGAMOS?'},
+ {name:'Capilla',film:'Réquiem',tag:'Las campanas suenan solas',kind:'capilla',col:'#6a5a2a',fx:'flash',msg:'REZA'}
+];
+const media=$('#media'), world=$('#world'), cam=$('#cam'), sc=document.querySelector('a-scene');
+
+/* ---------- dibujo de pósters y videos ---------- */
+function shade(hex,k){const n=parseInt(hex.slice(1),16);const f=c=>Math.max(0,Math.min(255,Math.round(c*k)));return `rgb(${f(n>>16)},${f(n>>8&255)},${f(n&255)})`}
+function scene2d(c,kind,W,H,ink,glow){
+  const g=H*0.84;c.fillStyle=ink;c.fillRect(0,g,W,H-g);
+  const rect=(x,y,w,h)=>c.fillRect(x,y,w,h), tri=(a,b,d,e,f,h)=>{c.beginPath();c.moveTo(a,b);c.lineTo(d,e);c.lineTo(f,h);c.fill()};
+  const win=(x,y,w,h)=>{c.fillStyle=glow;rect(x,y,w,h);c.fillStyle=ink};
+  if(kind==='tumbas'){for(let i=0;i<6;i++){const x=W*(.08+i*.15),w=W*.09,h=H*(.08+(i%3)*.03);c.beginPath();c.moveTo(x,g);c.lineTo(x,g-h);c.arc(x+w/2,g-h,w/2,Math.PI,0);c.lineTo(x+w,g);c.fill()}
+    c.lineWidth=W*.012;c.strokeStyle=ink;c.beginPath();c.moveTo(W*.85,g);c.lineTo(W*.86,g-H*.3);c.lineTo(W*.78,g-H*.4);c.moveTo(W*.86,g-H*.22);c.lineTo(W*.95,g-H*.33);c.stroke()}
+  else if(kind==='casa'){rect(W*.25,g-H*.25,W*.5,H*.25);tri(W*.2,g-H*.25,W*.5,g-H*.42,W*.8,g-H*.25);rect(W*.62,g-H*.48,W*.1,H*.2);tri(W*.6,g-H*.48,W*.67,g-H*.56,W*.74,g-H*.48);
+    win(W*.32,g-H*.2,W*.07,H*.06);win(W*.61,g-H*.2,W*.07,H*.06);win(W*.47,g-H*.34,W*.06,H*.05);c.fillStyle=ink}
+  else if(kind==='bosque'){for(let i=0;i<9;i++){const x=W*(i/8),h=H*(.25+((i*37)%5)*.05),w=W*.13;tri(x-w/2,g,x,g-h,x+w/2,g)}win(W*.48,g-H*.12,W*.02,H*.012);win(W*.52,g-H*.12,W*.02,H*.012)}
+  else if(kind==='hospital'){rect(W*.12,g-H*.3,W*.76,H*.3);rect(W*.46,g-H*.42,W*.08,H*.12);
+    for(let r=0;r<3;r++)for(let k=0;k<6;k++){if((r*7+k*3)%4===0)win(W*(.17+k*.12),g-H*(.26-r*.08),W*.06,H*.04)}
+    c.fillStyle=glow;rect(W*.49,g-H*.5,W*.02,H*.07);rect(W*.465,g-H*.475,W*.07,H*.02);c.fillStyle=ink}
+  else if(kind==='circo'){tri(W*.12,g-H*.12,W*.5,g-H*.45,W*.88,g-H*.12);rect(W*.15,g-H*.12,W*.7,H*.12);rect(W*.495,g-H*.53,W*.01,H*.08);tri(W*.505,g-H*.53,W*.58,g-H*.51,W*.505,g-H*.49);
+    c.fillStyle=glow;c.beginPath();c.moveTo(W*.44,g);c.lineTo(W*.5,g-H*.1);c.lineTo(W*.56,g);c.fill();c.fillStyle=ink}
+  else if(kind==='cabana'){c.fillStyle=shade('#334455',.5);c.beginPath();c.ellipse(W*.7,g+H*.06,W*.3,H*.04,0,0,7);c.fill();c.fillStyle=ink;
+    rect(W*.14,g-H*.16,W*.34,H*.16);tri(W*.1,g-H*.16,W*.31,g-H*.3,W*.52,g-H*.16);win(W*.2,g-H*.11,W*.07,H*.05);
+    for(let i=0;i<3;i++){tri(W*(.6+i*.13),g,W*(.66+i*.13),g-H*.3,W*(.72+i*.13),g)}}
+  else if(kind==='munecos'){const cx=W*.5;c.beginPath();c.arc(cx,g-H*.33,W*.13,0,7);c.fill();tri(cx-W*.18,g,cx,g-H*.22,cx+W*.18,g);
+    c.strokeStyle=glow;c.lineWidth=W*.012;const X=(x,y,s)=>{c.beginPath();c.moveTo(x-s,y-s);c.lineTo(x+s,y+s);c.moveTo(x+s,y-s);c.lineTo(x-s,y+s);c.stroke()};
+    X(cx-W*.05,g-H*.35,W*.025);X(cx+W*.05,g-H*.35,W*.025);c.beginPath();c.moveTo(cx-W*.05,g-H*.29);c.lineTo(cx+W*.05,g-H*.29);c.stroke();
+    for(let k=-2;k<=2;k++){c.beginPath();c.moveTo(cx+k*W*.02,g-H*.3);c.lineTo(cx+k*W*.02,g-H*.28);c.stroke()}}
+  else if(kind==='capilla'){rect(W*.28,g-H*.22,W*.44,H*.22);tri(W*.24,g-H*.22,W*.5,g-H*.32,W*.76,g-H*.22);rect(W*.44,g-H*.44,W*.12,H*.14);tri(W*.42,g-H*.44,W*.5,g-H*.56,W*.58,g-H*.44);
+    rect(W*.495,g-H*.63,W*.01,H*.07);rect(W*.475,g-H*.61,W*.05,H*.012);c.fillStyle=glow;c.beginPath();c.arc(W*.5,g-H*.15,W*.04,0,7);c.fill();c.fillStyle=ink}
+}
+function wrap(c,txt,x,y,maxW,lh){const words=txt.split(' ');let line='',out=[];for(const w of words){const t=line?line+' '+w:w;if(c.measureText(t).width>maxW&&line){out.push(line);line=w}else line=t}out.push(line);out.forEach((l,i)=>c.fillText(l,x,y+i*lh));return out.length}
+function drawPoster(z){
+  const cv=z.pc,c=cv.getContext('2d'),W=cv.width,H=cv.height;
+  const gr=c.createLinearGradient(0,0,0,H);gr.addColorStop(0,shade(z.col,.9));gr.addColorStop(.6,shade(z.col,.35));gr.addColorStop(1,'#050405');c.fillStyle=gr;c.fillRect(0,0,W,H);
+  c.fillStyle='rgba(240,230,205,.85)';c.beginPath();c.arc(W*.74,H*.36,W*.12,0,7);c.fill();
+  scene2d(c,z.kind,W,H,'#060506','#f3c34a');
+  c.textAlign='center';c.fillStyle='#ece4d2';c.font='64px Creepster, serif';c.shadowColor='rgba(0,0,0,.8)';c.shadowBlur=12;
+  wrap(c,z.film.toUpperCase(),W/2,96,W-60,66);c.shadowBlur=0;
+  c.font='22px "Special Elite", monospace';c.fillStyle='#d9cfb8';wrap(c,z.tag,W/2,H*.88,W-70,28);
+  c.font='14px Inter, sans-serif';c.fillStyle='#8f8676';c.fillText('Película ficticia · Noche de Estreno',W/2,H-16);
+  c.strokeStyle='#c1121f';c.lineWidth=6;c.strokeRect(3,3,W-6,H-6);
+}
+function drawVideo(z,t){
+  const cv=z.vc,c=cv.getContext('2d'),W=cv.width,H=cv.height,fl=.55+.45*Math.abs(Math.sin(t*7.3)*Math.sin(t*2.1));
+  c.fillStyle=shade(z.col,.22*fl+.05);c.fillRect(0,0,W,H);
+  scene2d(c,z.kind,W,H,'#000',`rgba(243,195,74,${.4+.6*fl})`);
+  const g=H*.84;
+  if(z.fx==='walk'){const x=((t*.09)%1.3-.15)*W;c.fillStyle='#000';c.beginPath();c.arc(x,g-H*.36,H*.04,0,7);c.fill();c.fillRect(x-H*.035,g-H*.32,H*.07,H*.32)}
+  if(z.fx==='eyes'){for(let i=0;i<3;i++){const on=Math.sin(t*1.7+i*2.3)>-.2;if(!on)continue;const ex=W*(.2+i*.3),ey=H*(.3+(i%2)*.15);c.fillStyle='#ff2222';c.beginPath();c.ellipse(ex,ey,10,5,0,0,7);c.ellipse(ex+30,ey,10,5,0,0,7);c.fill()}}
+  if(z.fx==='flash'&&t%3.2<.18){c.fillStyle='#f4f0e6';c.fillRect(0,0,W,H);c.fillStyle='#111';c.font='54px Creepster, serif';c.textAlign='center';c.fillText(z.msg,W/2,H/2+18)}
+  for(let i=0;i<260;i++){c.fillStyle=Math.random()<.5?'rgba(255,255,255,.07)':'rgba(0,0,0,.12)';c.fillRect(Math.random()*W,Math.random()*H,2,2)}
+  c.fillStyle='rgba(0,0,0,.18)';for(let y=0;y<H;y+=3)c.fillRect(0,y,W,1);
+  const vg=c.createRadialGradient(W/2,H/2,H*.3,W/2,H/2,W*.65);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.75)');c.fillStyle=vg;c.fillRect(0,0,W,H);
+  c.textAlign='left';c.font='20px "Special Elite", monospace';c.fillStyle='#eee';
+  if(Math.floor(t*2)%2){c.fillStyle='#ff2a2a';c.beginPath();c.arc(30,30,8,0,7);c.fill();c.fillStyle='#eee'}
+  const s=Math.floor(t),tc=`00:${String(Math.floor(s/60)%60).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+  c.fillText('REC  '+tc,46,37);c.textAlign='right';c.fillText(z.film,W-20,37);
+  if(t%6>3){c.textAlign='center';c.font='26px "Special Elite", monospace';c.fillStyle='#ffdddd';c.fillText(z.msg,W/2,H-24)}
+}
+
+/* ---------- construcción 3D ---------- */
+function el(tag,attrs,parent){const e=document.createElement(tag);for(const k in attrs)e.setAttribute(k,attrs[k]);(parent||world).appendChild(e);return e}
+const box=(p,x,y,z,w,h,d,col,ry=0)=>el('a-box',{position:`${x} ${y} ${z}`,width:w,height:h,depth:d,color:col,rotation:`0 ${ry} 0`},p);
+const cone=(p,x,y,z,r,h,col,seg=12)=>el('a-cone',{position:`${x} ${y} ${z}`,'radius-bottom':r,'radius-top':0,height:h,color:col,'segments-radial':seg},p);
+function props(g,k){
+  if(k==='tumbas'){for(let i=0;i<9;i++)box(g,(i%3-1)*2.4,0.5,-3-Math.floor(i/3)*2.2,0.8,1+(i%2)*.3,0.25,'#6d6a66',(i*13)%20-10)}
+  if(k==='casa'){box(g,0,2.2,-7,8,4.4,6,'#2b2326');cone(g,0,5.6,-7,6,2.6,'#191416',4);box(g,2.6,4.5,-6,1.6,4,1.6,'#2b2326');box(g,-1.8,1.6,-3.9,1,1,.1,'#f3c34a')}
+  if(k==='bosque'){for(let i=0;i<11;i++){const x=(i%4-1.5)*2.6+(i%2),z=-3-Math.floor(i/4)*2.6;el('a-cylinder',{position:`${x} 0.6 ${z}`,radius:.15,height:1.2,color:'#2a1d14'},g);cone(g,x,2.6,z,1.1,3.2+(i%3)*.6,'#16261b',7)}}
+  if(k==='hospital'){box(g,0,2.6,-7.5,10,5.2,3,'#5e6466');box(g,0,5.8,-7.5,.5,1.8,.4,'#b31b1b');box(g,0,5.8,-7.5,1.8,.5,.4,'#b31b1b');for(let i=0;i<4;i++)box(g,-3.6+i*2.4,2.6,-5.95,1,1,.1,i%2?'#cfe8e6':'#1d2224')}
+  if(k==='circo'){el('a-cylinder',{position:'0 1.2 -7',radius:4,height:2.4,color:'#7a1f1f','segments-radial':16},g);cone(g,0,4.2,-7,4.3,3.6,'#c9b48a',16);el('a-cylinder',{position:'0 6.3 -7',radius:.05,height:1,color:'#ddd'},g)}
+  if(k==='cabana'){box(g,0,1.4,-7,5,2.8,4,'#4a3020');cone(g,0,3.7,-7,4,1.8,'#2a1a10',4);el('a-circle',{rotation:'-90 0 0',position:'4 0.02 -9',radius:3.5,color:'#1c2a36'},g)}
+  if(k==='munecos'){for(let i=0;i<3;i++){box(g,0,.9+i*1.1,-6,6,.12,1.2,'#3a2630');for(let j=0;j<4;j++)el('a-sphere',{position:`${-2.2+j*1.45} ${1.25+i*1.1} -6`,radius:.28,color:j%2?'#e8d6c8':'#b9a39a'},g)}}
+  if(k==='capilla'){box(g,0,2,-7.5,5,4,7,'#3b342a');cone(g,0,4.8,-7.5,4.2,1.6,'#221d17',4);box(g,0,5.5,-4.6,1.4,3,1.4,'#3b342a');cone(g,0,7.8,-4.6,1.1,1.6,'#221d17',4);box(g,0,9,-4.6,.12,.9,.12,'#c9b48a');box(g,0,9.15,-4.6,.5,.12,.12,'#c9b48a')}
+}
+Z.forEach((z,i)=>{
+  const a=i/Z.length*Math.PI*2, deg=-a*180/Math.PI;
+  z.ox=Math.sin(a);z.oz=-Math.cos(a);z.cx=z.ox*N_R;z.cz=z.oz*N_R;z.a=a;
+  z.pc=document.createElement('canvas');z.pc.width=512;z.pc.height=768;z.pc.id='p'+i;media.appendChild(z.pc);
+  z.vc=document.createElement('canvas');z.vc.width=640;z.vc.height=360;z.vc.id='v'+i;media.appendChild(z.vc);
+  z.out={id:'p'+i,aspect:512/768};z.in={id:'v'+i,aspect:640/360,anim:true};z.inside=false;
+  drawPoster(z);drawVideo(z,0);
+  const path=el('a-entity',{rotation:`0 ${deg} 0`});el('a-plane',{rotation:'-90 0 0',position:'0 0.012 -12',width:2.2,height:13,color:'#242026'},path);
+  const g=el('a-entity',{position:`${z.cx} 0 ${z.cz}`,rotation:`0 ${deg} 0`});
+  z.ring=el('a-ring',{rotation:'-90 0 0',position:'0 0.03 0','radius-inner':R-.18,'radius-outer':R,material:'shader:flat;color:#5a1a1a'},g);
+  box(g,-1.6,1.6,R,.35,3.2,.35,'#1f1a1c');box(g,1.6,1.6,R,.35,3.2,.35,'#1f1a1c');box(g,0,3.35,R,3.8,.4,.4,'#1f1a1c');
+  el('a-entity',{light:`type:point;color:${z.col};intensity:1.4;distance:16`,position:'0 4 -1'},g);
+  props(g,z.kind);z.group=g;
+  z.base={x:z.cx+z.ox*2,y:2.6,z:z.cz+z.oz*2};
+  z.panel=el('a-entity',{position:`${z.base.x} ${z.base.y} ${z.base.z}`});
+  z.frame=el('a-plane',{position:'0 0 -0.03',width:2.2,height:3.2,material:'shader:flat;color:#120d10;side:double;fog:false'},z.panel);
+  z.plane=el('a-plane',{width:2,height:3,material:'shader:flat;side:double;fog:false'},z.panel);
+});
+for(let i=0;i<46;i++){const a=i*2.39,r=36+(i*7)%10,x=Math.cos(a)*r,z=Math.sin(a)*r;
+  el('a-cylinder',{position:`${x} 2 ${z}`,radius:.18,height:4,color:'#1c1612'});el('a-box',{position:`${x+.5} 3.4 ${z}`,width:1.4,height:.12,depth:.12,rotation:'0 0 35',color:'#1c1612'})}
+
+/* ---------- contenido por zona ---------- */
+const T3=AFRAME.THREE;
+function texFor(m){
+  if(m.tex)return m.tex;const e=document.getElementById(m.id);let t;
+  if(e.tagName==='VIDEO')t=new T3.VideoTexture(e);else if(e.tagName==='CANVAS')t=new T3.CanvasTexture(e);else t=new T3.Texture(e);
+  if('colorSpace' in t)t.colorSpace=T3.SRGBColorSpace;t.needsUpdate=true;return m.tex=t;
+}
+function apply(z){
+  const m=z.inside?z.in:z.out,h=3,w=h*m.aspect,mesh=z.plane.getObject3D('mesh');
+  if(!mesh){setTimeout(()=>apply(z),150);return}
+  z.plane.setAttribute('geometry',{primitive:'plane',width:w,height:h});z.frame.setAttribute('geometry',{primitive:'plane',width:w+.2,height:h+.2});
+  const mat=mesh.material;mat.map=texFor(m);if(mat.color)mat.color.set('#ffffff');mat.needsUpdate=true;m.tex.needsUpdate=true;
+  [z.in,z.out].forEach(x=>{if(x.video){if(x===m)x.video.play().catch(()=>{});else x.video.pause()}});
+}
+function setFile(z,which,file,lab){
+  if(!file)return;const url=URL.createObjectURL(file),id='u'+Math.random().toString(36).slice(2);
+  if(file.type.startsWith('video')){const v=document.createElement('video');Object.assign(v,{id,src:url,loop:true,muted:true,playsInline:true});v.setAttribute('playsinline','');media.appendChild(v);
+    v.addEventListener('loadedmetadata',()=>{z[which]={id,aspect:v.videoWidth/v.videoHeight||16/9,video:v};apply(z)},{once:true});v.load()}
+  else{const im=new Image();im.id=id;im.onload=()=>{z[which]={id,aspect:im.naturalWidth/im.naturalHeight};apply(z)};im.src=url;media.appendChild(im)}
+  lab.classList.add('ok');lab.lastChild.textContent=' '+file.name.slice(0,22);
+}
+function setModel(z,file,lab){
+  if(!file)return;if(z.model)z.model.remove();
+  z.model=el('a-entity',{'gltf-model':URL.createObjectURL(file),position:'0 0 -2.5'},z.group);
+  z.model.addEventListener('model-loaded',()=>{const o=z.model.getObject3D('mesh'),b=new T3.Box3().setFromObject(o),s=new T3.Vector3();b.getSize(s);const k=2.5/Math.max(s.x,s.y,s.z,.01);z.model.object3D.scale.setScalar(k)});
+  lab.classList.add('ok');lab.lastChild.textContent=' '+file.name.slice(0,22);
+}
+$('#zlist').innerHTML=Z.map((z,i)=>`<div class="zone"><h3>${i+1}. ${z.name}</h3><div class="film">«${z.film}»</div><div class="row">
+<button data-go="${i}">Ir</button>
+<label class="file">Afuera<input type="file" accept="image/*,video/*" data-f="out" data-i="${i}"><span> imagen/video</span></label>
+<label class="file">Adentro<input type="file" accept="image/*,video/*" data-f="in" data-i="${i}"><span> imagen/video</span></label>
+<label class="file">Modelo<input type="file" accept=".glb,.gltf" data-f="glb" data-i="${i}"><span> .glb</span></label></div></div>`).join('');
+$('#zlist').addEventListener('change',e=>{const t=e.target,z=Z[+t.dataset.i];if(!z)return;const lab=t.closest('label');
+  if(t.dataset.f==='glb')setModel(z,t.files[0],lab);else setFile(z,t.dataset.f,t.files[0],lab)});
+$('#zlist').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const z=Z[+b.dataset.go];
+  cam.object3D.position.set(z.cx-z.ox*(R+4),1.6,z.cz-z.oz*(R+4));const lc=cam.components['look-controls'];if(lc){lc.yawObject.rotation.y=-z.a;lc.pitchObject.rotation.x=0}togglePanel('zonas',false)});
+
+/* ---------- UI ---------- */
+function togglePanel(id,on){const p=$('#'+id);on=on??!p.classList.contains('on');document.querySelectorAll('.side').forEach(s=>s.classList.remove('on'));if(on)p.classList.add('on');for(const k in keys)keys[k]=0}
+$('#bZonas').onclick=()=>togglePanel('zonas');$('#bQR').onclick=()=>togglePanel('qrp');
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>togglePanel(b.dataset.close,false));
+$('#qrGo').onclick=()=>{const v=$('#qrIn').value.trim(),q=$('#qr');q.textContent='';if(!/^https?:\/\//.test(v)){q.textContent='';$('#qrIn').focus();return}new QRCode(q,{text:v,width:220,height:220,colorDark:'#0b0a0d',colorLight:'#ffffff'})};
+let toastT;function toast(h){const t=$('#toast');t.innerHTML=h;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2600)}
+const keys={};document.querySelectorAll('#pad button').forEach(b=>{const k=b.dataset.k,on=e=>{e.preventDefault();keys[k]=1},off=()=>keys[k]=0;
+  b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off)});
+const KM={w:'f',arrowup:'f',s:'b',arrowdown:'b',a:'l',arrowleft:'l',d:'r',arrowright:'r'};
+const keyH=down=>e=>{if(e.target.closest&&e.target.closest('input,textarea'))return;if(document.querySelector('.side.on'))return;const k=KM[(e.key||'').toLowerCase()];if(k){keys[k]=down?1:0;e.preventDefault()}};
+window.addEventListener('keydown',keyH(true));window.addEventListener('keyup',keyH(false));window.addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
+
+/* ---------- sonido ---------- */
+let ac,master,beatOn=false;
+function startAudio(){try{ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=.6;master.connect(ac.destination);
+  const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=260;lp.connect(master);
+  [55,55.6,82.4].forEach(f=>{const o=ac.createOscillator(),g=ac.createGain();o.type='sawtooth';o.frequency.value=f;g.gain.value=.035;o.connect(g).connect(lp);o.start()});
+  const buf=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  const n=ac.createBufferSource();n.buffer=buf;n.loop=true;const bp=ac.createBiquadFilter();bp.type='bandpass';bp.frequency.value=500;const ng=ac.createGain();ng.gain.value=.05;n.connect(bp).connect(ng).connect(master);n.start();
+  setInterval(()=>{if(!beatOn||!ac)return;[0,.22].forEach(dt=>{const o=ac.createOscillator(),g=ac.createGain(),t0=ac.currentTime+dt;o.frequency.setValueAtTime(70,t0);o.frequency.exponentialRampToValueAtTime(40,t0+.15);g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(.5,t0+.02);g.gain.exponentialRampToValueAtTime(.0001,t0+.2);o.connect(g).connect(master);o.start(t0);o.stop(t0+.25)})},950);
+}catch(e){}}
+$('#bSnd').onclick=e=>{if(!master)return;const on=master.gain.value<.1;master.gain.value=on?.6:0;e.target.textContent='Sonido: '+(on?'sí':'no');e.target.setAttribute('aria-pressed',on)};
+/* ---------- modos: botones o caminar con el celular ---------- */
+let S=1,boost=1,pending=0,lp=9.8,high=false,lastStep=0,gotOri=false,walking=false;
+function setScale(s){S=s;world.object3D.scale.setScalar(s);boost=s<1?Math.min(3,1/Math.sqrt(s)):1;Z.forEach(z=>z.base.y=s<1?Math.max(2.6,1.45/s):2.6);cam.object3D.position.set(0,1.6,0)}
+function begin(pad){$('#start').remove();$('#hud').hidden=false;$('#pad').hidden=!pad;startAudio();
+  try{window.focus();const c=document.querySelector('a-scene').canvas;c.setAttribute('tabindex','0');c.focus()}catch(e){}}
+function onMotion(e){const a=e.accelerationIncludingGravity;if(!a||a.x==null)return;const m=Math.hypot(a.x,a.y,a.z),n=performance.now();lp=lp*.8+m*.2;
+  if(lp>11&&!high&&n-lastStep>330){high=true;lastStep=n;pending+=.7}if(lp<10.3)high=false}
+function useButtons(){walking=false;window.removeEventListener('devicemotion',onMotion);cam.setAttribute('look-controls','magicWindowTrackingEnabled',false);setScale(1);pending=0;$('#pad').hidden=false;$('#blk').hidden=true}
+window.addEventListener('deviceorientation',e=>{if(e.alpha!=null)gotOri=true});
+$('#blkOk').onclick=useButtons;
+$('#go').onclick=()=>{begin(true);toast('Camina hacia una zona. El primer póster está frente a ti.')};
+$('#walk').onclick=async()=>{
+  const s=+$('#esc').value,real=$('#real').checked;
+  if(!real)document.querySelectorAll('[hide-on-enter-ar]').forEach(e=>e.removeAttribute('hide-on-enter-ar'));
+  setScale(s);begin(false);walking=true;
+  const ios=window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function';
+  if(!ios&&navigator.xr){try{if(await navigator.xr.isSessionSupported('immersive-ar')){await sc.enterAR();toast('Camina por tu espacio: las 8 zonas te rodean. El Cementerio está al frente.');return}}catch(e){}}
+  try{if(ios){await DeviceOrientationEvent.requestPermission();if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)await DeviceMotionEvent.requestPermission()}}catch(e){}
+  cam.setAttribute('look-controls','magicWindowTrackingEnabled',true);window.addEventListener('devicemotion',onMotion);
+  setTimeout(()=>{if(!walking)return;if(gotOri)toast('Gira con el celular para mirar. Cada paso que das te mueve hacia adelante.');else $('#blk').hidden=false},2000);
+};
+sc.addEventListener('enter-vr',()=>{if(sc.is('ar-mode')&&$('#real').checked)sc.setAttribute('fog','density',0.006)});
+sc.addEventListener('exit-vr',()=>{sc.setAttribute('fog','density',0.035);if(walking){useButtons();toast('Saliste del modo AR. Puedes seguir con los botones.')}});
+
+/* ---------- minimapa ---------- */
+const mc=$('#map').getContext('2d');
+function drawMap(p,yaw){const S=264,k=S/2/42;mc.clearRect(0,0,S,S);mc.save();mc.translate(S/2,S/2);
+  Z.forEach((z,i)=>{mc.fillStyle=z.inside?'#c1121f':'rgba(236,228,210,.25)';mc.beginPath();mc.arc(z.cx*k,z.cz*k,R*k,0,7);mc.fill();mc.fillStyle='#ece4d2';mc.font='bold 20px Inter';mc.textAlign='center';mc.fillText(i+1,z.cx*k,z.cz*k+7)});
+  mc.translate(p.x*k,p.z*k);mc.rotate(-yaw);mc.fillStyle='#ffd34a';mc.beginPath();mc.moveTo(0,-12);mc.lineTo(8,8);mc.lineTo(-8,8);mc.fill();mc.restore()}
+
+/* ---------- bucle: zonas, cercanía y video ---------- */
+let lastV=0,lastM=0,lastW=0,cur=null,errShown=false;
+window.tourErr=e=>{if(errShown)return;errShown=true;console.error(e);toast('Error en el recorrido: '+String(e&&e.message||e).replace(/[<>&]/g,''))};
+const VP=new T3.Vector3(),VQ=new T3.Quaternion(),VF=new T3.Vector3();
+window.tourStep=function(time,dt){
+  const t=time/1000,s=Math.min(dt||16,50)/1000,xr=!!(sc.renderer&&sc.renderer.xr&&sc.renderer.xr.isPresenting);
+  let P,yaw;
+  if(xr){const xc=sc.renderer.xr.getCamera();xc.updateMatrixWorld&&xc.updateMatrixWorld(true);P=VP.setFromMatrixPosition(xc.matrixWorld);VQ.setFromRotationMatrix(xc.matrixWorld);VF.set(0,0,-1).applyQuaternion(VQ);yaw=Math.atan2(-VF.x,-VF.z)}
+  else{const p=P=cam.object3D.position;yaw=cam.object3D.rotation.y;
+    const fx=-Math.sin(yaw),fz=-Math.cos(yaw),v=3.6*S*s;
+    if(keys.f){p.x+=fx*v;p.z+=fz*v}if(keys.b){p.x-=fx*v;p.z-=fz*v}if(keys.l){p.x+=fz*v;p.z-=fx*v}if(keys.r){p.x-=fz*v;p.z+=fx*v}
+    if(pending>0){const w=Math.min(pending,1.6*s);pending-=w;p.x+=fx*w;p.z+=fz*w}
+    const rr=Math.hypot(p.x,p.z),lim=42*S;if(rr>lim){p.x*=lim/rr;p.z*=lim/rr}p.y=1.6}
+  const p={x:P.x/S,z:P.z/S};
+  let now=null,near=null,nd=1e9;
+  Z.forEach(z=>{
+    const dc=Math.hypot(p.x-z.cx,p.z-z.cz),inside=dc<R;if(inside)now=z;if(dc<nd){nd=dc;near=z}
+    if(inside!==z.inside){z.inside=inside;apply(z);z.ring.setAttribute('material','color',inside?'#ff2a2a':'#5a1a1a');
+      toast(inside?`Entraste a <b>${z.name}</b> · empieza el video de «${z.film}»`:`Saliste de <b>${z.name}</b> · vuelve el póster`)}
+    const bx=z.base.x,bz=z.base.z,dx=p.x-bx,dz=p.z-bz,d=Math.hypot(dx,dz)||1;
+    const u=Math.min(1,Math.max(0,(18-d)/(18-3))),e=u*u*(3-2*u),pull=e*Math.max(0,d-3)*.6;
+    const o=z.panel.object3D,py=z.base.y-e*.9;o.position.set(bx+dx/d*pull,py,bz+dz/d*pull);o.scale.setScalar((.7+e*1.1)*boost);o.lookAt(P.x,py*S,P.z);
+  });
+  if(now!==cur){cur=now;beatOn=!!now}
+  if(time-lastW>200){lastW=time;const w=$('#where');
+    if(now)w.innerHTML=`Dentro de<b>${now.name}</b>`;
+    else{const m=Math.max(0,Math.round((nd-R)*S));w.innerHTML=`Plaza · ${near.name} a ${m} m<b>${nd-R<4?'¡Ya casi entras!':'Acércate a una zona'}</b>`}}
+  if(cur&&cur.in.anim&&time-lastV>33){lastV=time;drawVideo(cur,t);if(cur.in.tex)cur.in.tex.needsUpdate=true}
+  if(time-lastM>100){lastM=time;drawMap(p,yaw)}
+};
+const boot=()=>{Z.forEach(z=>{try{apply(z)}catch(e){window.tourErr(e)}})};
+if(sc.hasLoaded)boot();else sc.addEventListener('loaded',boot);
+document.fonts&&document.fonts.load('64px Creepster').then(()=>document.fonts.load('22px "Special Elite"')).then(()=>{Z.forEach(z=>{drawPoster(z);if(z.out.tex)z.out.tex.needsUpdate=true})}).catch(()=>{});
+}
+</script>
+</body>
+</html>
